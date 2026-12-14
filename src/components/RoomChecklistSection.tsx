@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { RoomChecklist, ItemStatus, ChecklistItem } from '../types';
 import {
   UtensilsCrossed,
@@ -13,14 +13,14 @@ import {
   XCircle,
   HelpCircle,
   Camera,
-  MessageSquare,
   Sparkles,
   Trash2,
   Image as ImageIcon,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   CheckCheck,
-  Layers,
+  X,
 } from 'lucide-react';
 
 interface RoomChecklistSectionProps {
@@ -40,6 +40,8 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
   const [newItemLabel, setNewItemLabel] = useState('');
   const [newRoomName, setNewRoomName] = useState('');
   const [showAddRoomModal, setShowAddRoomModal] = useState(false);
+  const [showRoomPicker, setShowRoomPicker] = useState(false);
+  const sectionTopRef = useRef<HTMLDivElement>(null);
 
   const activeRoom = rooms[activeRoomIndex] || rooms[0];
 
@@ -161,15 +163,33 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
     });
   };
 
-  const handleNextRoom = () => {
-    if (activeRoomIndex < rooms.length - 1) {
-      setActiveRoomIndex((prev) => prev + 1);
+  const scrollToRoomTop = () => {
+    sectionTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const handleSelectRoom = (idx: number, shouldScroll = false) => {
+    setActiveRoomIndex(idx);
+    setShowRoomPicker(false);
+    if (shouldScroll) {
+      scrollToRoomTop();
     }
   };
 
-  const handlePrevRoom = () => {
+  const handleNextRoom = (shouldScroll = false) => {
+    if (activeRoomIndex < rooms.length - 1) {
+      setActiveRoomIndex((prev) => prev + 1);
+      if (shouldScroll) {
+        scrollToRoomTop();
+      }
+    }
+  };
+
+  const handlePrevRoom = (shouldScroll = false) => {
     if (activeRoomIndex > 0) {
       setActiveRoomIndex((prev) => prev - 1);
+      if (shouldScroll) {
+        scrollToRoomTop();
+      }
     }
   };
 
@@ -181,182 +201,216 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
   );
   const progressPercent = totalItemsCount > 0 ? Math.round((okItemsCount / totalItemsCount) * 100) : 0;
 
+  const activeRoomOkCount = activeRoom
+    ? activeRoom.items.filter((i) => i.status === 'ok' || i.status === 'na').length
+    : 0;
+  const activeRoomHasDamage = activeRoom
+    ? activeRoom.items.some((i) => i.status === 'damaged')
+    : false;
+  const activeRoomHasAttention = activeRoom
+    ? activeRoom.items.some((i) => i.status === 'attention')
+    : false;
+  const activeRoomComplete =
+    activeRoom && activeRoom.items.length > 0 && activeRoomOkCount === activeRoom.items.length;
+
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6 mb-6">
+    <div
+      ref={sectionTopRef}
+      className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 mb-6 scroll-mt-16 overflow-hidden"
+    >
       {/* Title & Overall Progress Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
-        <div>
-          <div className="flex items-center space-x-2">
-            <h2 className="text-lg font-bold text-slate-800">Verificação de Ambientes (Cômodos)</h2>
-            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">
-              {okItemsCount} de {totalItemsCount} ok
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-slate-100">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline justify-between sm:justify-start gap-x-2.5 gap-y-1">
+            <h2 className="text-base sm:text-lg font-bold text-slate-800 leading-snug">
+              Verificação de Ambientes
+            </h2>
+            <span className="text-xs font-semibold text-slate-500 whitespace-nowrap shrink-0 tabular-nums">
+              {okItemsCount}/{totalItemsCount} itens ok
             </span>
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Inspecione item por item. Marque conforme, grave observações e anexe fotos do ambiente.
+          <p className="text-xs text-slate-500 mt-1">
+            Inspecione item por item, registre observações e anexe fotos do ambiente.
           </p>
         </div>
 
         {/* Progress Bar */}
-        <div className="w-full sm:w-64 bg-slate-100 rounded-xl p-3 border border-slate-200/60">
-          <div className="flex justify-between items-center text-xs font-bold text-slate-700 mb-1.5">
+        <div className="w-full sm:w-64 bg-slate-50 rounded-xl p-3 border border-slate-200/70 shrink-0">
+          <div className="flex justify-between items-center text-xs font-semibold text-slate-700 mb-1.5">
             <span>Progresso da Higienização</span>
-            <span className="text-emerald-700">{progressPercent}%</span>
+            <span className="text-emerald-700 font-bold tabular-nums">{progressPercent}%</span>
           </div>
-          <div className="w-full bg-slate-200 rounded-full h-2.5 overflow-hidden">
+          <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden">
             <div
-              className="bg-gradient-to-r from-emerald-500 to-teal-400 h-2.5 rounded-full transition-all duration-300"
+              className="bg-gradient-to-r from-emerald-500 to-teal-400 h-2 rounded-full transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             ></div>
           </div>
         </div>
       </div>
 
-      {/* Fast Room Switcher Bar */}
-      <div className="py-3 px-3 bg-slate-900 text-white rounded-xl my-4 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-sm border border-slate-800">
-        <div className="flex items-center space-x-2 w-full sm:w-auto">
-          <Layers className="w-4 h-4 text-emerald-400 shrink-0" />
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-300 shrink-0">
-            Alternar Cômodo:
-          </span>
-
-          {/* Quick Dropdown Selector for 1-Tap Switching on Mobile */}
-          <select
-            value={activeRoomIndex}
-            onChange={(e) => setActiveRoomIndex(Number(e.target.value))}
-            className="flex-1 bg-slate-800 text-white border border-slate-700 font-bold text-xs sm:text-sm rounded-lg px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer"
-          >
-            {rooms.map((r, i) => {
-              const rOkCount = r.items.filter((item) => item.status === 'ok' || item.status === 'na').length;
-              const isComplete = rOkCount === r.items.length && r.items.length > 0;
-              return (
-                <option key={r.id} value={i} className="bg-slate-900 text-white py-1">
-                  [{i + 1}/{rooms.length}] {r.name} {isComplete ? '✓ (100% OK)' : `(${rOkCount}/${r.items.length})`}
-                </option>
-              );
-            })}
-          </select>
-        </div>
-
-        {/* Quick Prev / Next Room Navigation Arrows */}
-        <div className="flex items-center space-x-2 w-full sm:w-auto justify-between sm:justify-end">
+      {/* Unified Zero-Overflow Room Switcher */}
+      <div className="my-4 space-y-3">
+        {/* Quick Prev / Picker / Next Stepper */}
+        <div className="bg-slate-900 text-white rounded-2xl p-2 flex items-center gap-2 border border-slate-800 shadow-xs w-full min-w-0">
           <button
-            onClick={handlePrevRoom}
+            type="button"
+            onClick={() => handlePrevRoom(false)}
             disabled={activeRoomIndex === 0}
-            className={`flex items-center space-x-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            aria-label="Ambiente anterior"
+            className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center transition-all ${
               activeRoomIndex === 0
-                ? 'opacity-40 bg-slate-800 text-slate-500 cursor-not-allowed'
+                ? 'opacity-35 bg-slate-800/70 text-slate-500 cursor-not-allowed'
                 : 'bg-slate-800 hover:bg-slate-700 text-white active:scale-95 border border-slate-700'
             }`}
           >
-            <ChevronLeft className="w-4 h-4" />
-            <span>Anterior</span>
+            <ChevronLeft className="w-5 h-5" />
           </button>
-
-          <span className="text-xs font-semibold text-emerald-400 sm:hidden">
-            {activeRoomIndex + 1} de {rooms.length}
-          </span>
 
           <button
-            onClick={handleNextRoom}
+            type="button"
+            onClick={() => setShowRoomPicker(true)}
+            className="flex-1 min-w-0 min-h-[44px] px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-800 active:scale-[0.99] border border-slate-700/80 flex items-center justify-between gap-2 text-left transition-all"
+            aria-label="Abrir lista de ambientes"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300 tabular-nums">
+                <span className="whitespace-nowrap">
+                  Ambiente {activeRoomIndex + 1} de {rooms.length}
+                </span>
+                <span aria-hidden="true" className="text-slate-600">·</span>
+                {activeRoomHasDamage ? (
+                  <span className="text-rose-400 font-semibold whitespace-nowrap">Com avaria</span>
+                ) : activeRoomHasAttention ? (
+                  <span className="text-amber-400 font-semibold whitespace-nowrap">Com ressalva</span>
+                ) : activeRoomComplete ? (
+                  <span className="text-emerald-400 font-semibold whitespace-nowrap">Completo</span>
+                ) : (
+                  <span className="text-slate-300 whitespace-nowrap">
+                    {activeRoomOkCount}/{activeRoom?.items.length || 0} ok
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                <span className="text-emerald-400 shrink-0">
+                  {activeRoom && getRoomIcon(activeRoom.iconName)}
+                </span>
+                <span className="text-sm font-bold text-white truncate">
+                  {activeRoom?.name}
+                </span>
+              </div>
+            </div>
+
+            <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleNextRoom(false)}
             disabled={activeRoomIndex === rooms.length - 1}
-            className={`flex items-center space-x-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            aria-label="Próximo ambiente"
+            className={`shrink-0 w-11 h-11 rounded-xl flex items-center justify-center transition-all ${
               activeRoomIndex === rooms.length - 1
-                ? 'opacity-40 bg-slate-800 text-slate-500 cursor-not-allowed'
-                : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400 active:scale-95 font-extrabold'
+                ? 'opacity-35 bg-slate-800/70 text-slate-500 cursor-not-allowed'
+                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 active:scale-95 shadow-xs'
             }`}
           >
-            <span>Próximo</span>
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-5 h-5" />
           </button>
         </div>
-      </div>
 
-      {/* Room Tabs Scrollable Bar */}
-      <div className="flex items-center space-x-2 overflow-x-auto pb-3 scrollbar-none border-b border-slate-100">
-        {rooms.map((room, idx) => {
-          const roomOkCount = room.items.filter((i) => i.status === 'ok' || i.status === 'na').length;
-          const roomHasIssues = room.items.some((i) => i.status === 'damaged' || i.status === 'attention');
-          const isActive = idx === activeRoomIndex;
+        {/* Direct 1-Tap Room Grid (all rooms visible at a glance, zero horizontal scroll) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+          {rooms.map((room, idx) => {
+            const roomOkCount = room.items.filter((i) => i.status === 'ok' || i.status === 'na').length;
+            const roomHasDamage = room.items.some((i) => i.status === 'damaged');
+            const roomHasAttention = room.items.some((i) => i.status === 'attention');
+            const isComplete = roomOkCount === room.items.length && room.items.length > 0;
+            const isActive = idx === activeRoomIndex;
 
-          return (
-            <button
-              key={room.id}
-              onClick={() => setActiveRoomIndex(idx)}
-              className={`flex items-center space-x-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all border ${
-                isActive
-                  ? 'bg-slate-900 text-white border-slate-900 shadow-md ring-2 ring-emerald-500/30'
-                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <span className={`w-4 h-4 rounded-full text-[10px] flex items-center justify-center font-extrabold ${
-                isActive ? 'bg-emerald-500 text-slate-950' : 'bg-slate-200 text-slate-700'
-              }`}>
-                {idx + 1}
-              </span>
-              <span className={isActive ? 'text-emerald-400' : 'text-slate-500'}>
-                {getRoomIcon(room.iconName)}
-              </span>
-              <span>{room.name}</span>
-
-              {roomHasIssues ? (
-                <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-              ) : roomOkCount === room.items.length && room.items.length > 0 ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-              ) : (
-                <span className="text-[10px] opacity-75 font-normal">
-                  ({roomOkCount}/{room.items.length})
+            return (
+              <button
+                key={room.id}
+                type="button"
+                onClick={() => handleSelectRoom(idx)}
+                className={`min-h-[44px] w-full min-w-0 px-2.5 py-2 rounded-xl text-xs font-semibold transition-all border flex items-center gap-2 text-left active:scale-[0.98] ${
+                  isActive
+                    ? 'bg-slate-900 text-white border-slate-900 shadow-sm ring-2 ring-emerald-500/25'
+                    : 'bg-slate-50 text-slate-700 border-slate-200/90 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <span className={`shrink-0 ${isActive ? 'text-emerald-400' : 'text-slate-500'}`}>
+                  {getRoomIcon(room.iconName)}
                 </span>
-              )}
-            </button>
-          );
-        })}
 
-        <button
-          onClick={() => setShowAddRoomModal(true)}
-          className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors whitespace-nowrap"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Novo Cômodo</span>
-        </button>
+                <span className="truncate flex-1 min-w-0 leading-tight">{room.name}</span>
+
+                <span className="shrink-0 flex items-center tabular-nums">
+                  {roomHasDamage ? (
+                    <XCircle className="w-3.5 h-3.5 text-rose-500" />
+                  ) : roomHasAttention ? (
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                  ) : isComplete ? (
+                    <CheckCircle2
+                      className={`w-3.5 h-3.5 ${isActive ? 'text-emerald-400' : 'text-emerald-600'}`}
+                    />
+                  ) : (
+                    <span className={`text-[10px] ${isActive ? 'text-slate-300' : 'text-slate-500'}`}>
+                      {roomOkCount}/{room.items.length}
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setShowAddRoomModal(true)}
+            className="min-h-[44px] w-full min-w-0 px-2.5 py-2 rounded-xl text-xs font-semibold bg-emerald-50/80 text-emerald-700 hover:bg-emerald-100 border border-dashed border-emerald-300 transition-colors flex items-center justify-center gap-1.5 active:scale-[0.98]"
+          >
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Novo Cômodo</span>
+          </button>
+        </div>
       </div>
 
       {/* Active Room Content */}
       {activeRoom && (
-        <div className="pt-4 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/60">
-            <div className="flex items-center space-x-2.5">
-              <div className="p-2 bg-slate-900 text-emerald-400 rounded-lg">
+        <div className="pt-3 border-t border-slate-100 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="p-2.5 bg-slate-900 text-emerald-400 rounded-xl shrink-0">
                 {getRoomIcon(activeRoom.iconName)}
               </div>
-              <div>
-                <div className="flex items-center space-x-2">
-                  <span className="text-[10px] uppercase font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">
-                    Ambiente {activeRoomIndex + 1} de {rooms.length}
-                  </span>
-                </div>
-                <h3 className="font-bold text-slate-800 text-base mt-0.5">{activeRoom.name}</h3>
-                <p className="text-xs text-slate-500">
-                  {activeRoom.items.length} itens no checklist • {activeRoom.photos.length} fotos
+              <div className="min-w-0">
+                <h3 className="font-bold text-slate-800 text-sm sm:text-base leading-snug truncate">
+                  {activeRoom.name}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                  {activeRoomOkCount} de {activeRoom.items.length} itens ok · {activeRoom.photos.length}{' '}
+                  {activeRoom.photos.length === 1 ? 'foto' : 'fotos'}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center space-x-2 shrink-0">
+            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
               <button
+                type="button"
                 onClick={() => handleMarkAllOkInRoom(activeRoomIndex)}
-                className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs shadow-2xs transition-all active:scale-95"
+                className="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs shadow-2xs transition-all active:scale-95 min-h-[40px] whitespace-nowrap"
                 title="Marcar todos os itens deste cômodo como OK"
               >
-                <CheckCheck className="w-4 h-4" />
+                <CheckCheck className="w-4 h-4 shrink-0" />
                 <span>Marcar Todos OK</span>
               </button>
 
               <button
+                type="button"
                 onClick={() => onOpenPhotoModal(activeRoomIndex)}
-                className="flex items-center space-x-1.5 bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 font-semibold px-3 py-1.5 rounded-lg text-xs shadow-2xs transition-all"
+                className="flex items-center justify-center gap-1.5 bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 font-semibold px-3 py-2 rounded-xl text-xs shadow-2xs transition-all active:scale-95 min-h-[40px] whitespace-nowrap tabular-nums"
               >
-                <Camera className="w-3.5 h-3.5 text-emerald-600" />
+                <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
                 <span>Fotos ({activeRoom.photos.length})</span>
               </button>
             </div>
@@ -425,47 +479,54 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
                     </div>
 
                     {/* Action Status Buttons */}
-                    <div className="grid grid-cols-4 sm:flex sm:items-center gap-1.5 shrink-0 w-full sm:w-auto mt-2.5 sm:mt-0">
-                      <button
-                        onClick={() => handleStatusChange(activeRoomIndex, item.id, 'ok')}
-                        className={`py-2 sm:py-1 px-2 rounded-xl sm:rounded-lg text-xs font-bold transition-all border flex items-center justify-center min-h-[38px] sm:min-h-[32px] ${
-                          item.status === 'ok'
-                            ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                            : 'bg-slate-100 text-slate-700 border-slate-200 active:bg-slate-200'
-                        }`}
-                        title="Conforme / Limpo"
-                      >
-                        ✅ OK
-                      </button>
-
-                      <button
-                        onClick={() => handleStatusChange(activeRoomIndex, item.id, 'attention')}
-                        className={`py-2 sm:py-1 px-2 rounded-xl sm:rounded-lg text-xs font-bold transition-all border flex items-center justify-center min-h-[38px] sm:min-h-[32px] ${
-                          item.status === 'attention'
-                            ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
-                            : 'bg-slate-100 text-slate-700 border-slate-200 active:bg-slate-200'
-                        }`}
-                        title="Atenção / Ressalva"
-                      >
-                        ⚠️ Atenção
-                      </button>
-
-                      <button
-                        onClick={() => handleStatusChange(activeRoomIndex, item.id, 'damaged')}
-                        className={`py-2 sm:py-1 px-2 rounded-xl sm:rounded-lg text-xs font-bold transition-all border flex items-center justify-center min-h-[38px] sm:min-h-[32px] ${
-                          item.status === 'damaged'
-                            ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
-                            : 'bg-slate-100 text-slate-700 border-slate-200 active:bg-slate-200'
-                        }`}
-                        title="Avaria / Danificado"
-                      >
-                        ❌ Avaria
-                      </button>
-
-                      <div className="flex items-center space-x-1">
+                    <div className="flex items-center gap-1.5 shrink-0 w-full md:w-auto mt-1 md:mt-0">
+                      <div className="grid grid-cols-4 gap-1.5 flex-1 md:flex md:items-center">
                         <button
+                          type="button"
+                          onClick={() => handleStatusChange(activeRoomIndex, item.id, 'ok')}
+                          className={`py-2 md:py-1.5 px-1.5 md:px-2.5 rounded-xl md:rounded-lg text-[11px] sm:text-xs font-bold transition-all border flex items-center justify-center gap-1 min-h-[40px] md:min-h-[34px] whitespace-nowrap ${
+                            item.status === 'ok'
+                              ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                              : 'bg-slate-100 text-slate-700 border-slate-200 active:bg-slate-200'
+                          }`}
+                          title="Conforme / Limpo"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
+                          <span>OK</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleStatusChange(activeRoomIndex, item.id, 'attention')}
+                          className={`py-2 md:py-1.5 px-1.5 md:px-2.5 rounded-xl md:rounded-lg text-[11px] sm:text-xs font-bold transition-all border flex items-center justify-center gap-1 min-h-[40px] md:min-h-[34px] whitespace-nowrap ${
+                            item.status === 'attention'
+                              ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                              : 'bg-slate-100 text-slate-700 border-slate-200 active:bg-slate-200'
+                          }`}
+                          title="Atenção / Ressalva"
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
+                          <span>Atenção</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleStatusChange(activeRoomIndex, item.id, 'damaged')}
+                          className={`py-2 md:py-1.5 px-1.5 md:px-2.5 rounded-xl md:rounded-lg text-[11px] sm:text-xs font-bold transition-all border flex items-center justify-center gap-1 min-h-[40px] md:min-h-[34px] whitespace-nowrap ${
+                            item.status === 'damaged'
+                              ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
+                              : 'bg-slate-100 text-slate-700 border-slate-200 active:bg-slate-200'
+                          }`}
+                          title="Avaria / Danificado"
+                        >
+                          <XCircle className="w-3.5 h-3.5 shrink-0 hidden sm:block" />
+                          <span>Avaria</span>
+                        </button>
+
+                        <button
+                          type="button"
                           onClick={() => handleStatusChange(activeRoomIndex, item.id, 'na')}
-                          className={`flex-1 py-2 sm:py-1 px-2 rounded-xl sm:rounded-lg text-xs font-bold transition-all border flex items-center justify-center min-h-[38px] sm:min-h-[32px] ${
+                          className={`py-2 md:py-1.5 px-1.5 md:px-2.5 rounded-xl md:rounded-lg text-[11px] sm:text-xs font-bold transition-all border flex items-center justify-center min-h-[40px] md:min-h-[34px] whitespace-nowrap ${
                             item.status === 'na'
                               ? 'bg-slate-700 text-white border-slate-700'
                               : 'bg-slate-100 text-slate-500 border-slate-200 active:bg-slate-200'
@@ -474,15 +535,17 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
                         >
                           N/A
                         </button>
-
-                        <button
-                          onClick={() => handleRemoveItem(item.id)}
-                          className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0"
-                          title="Remover este item"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveItem(item.id)}
+                        className="w-10 h-10 md:w-8 md:h-8 flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl md:rounded-lg transition-colors shrink-0"
+                        title="Remover este item"
+                        aria-label="Remover item"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -491,65 +554,186 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
           </div>
 
           {/* Add custom item form */}
-          <div className="flex items-center space-x-2 pt-3">
+          <div className="flex items-center gap-2 pt-3 min-w-0">
             <input
               type="text"
-              placeholder={`Adicionar item personalizado para ${activeRoom.name}...`}
+              placeholder={`Adicionar item para ${activeRoom.name}...`}
               value={newItemLabel}
               onChange={(e) => setNewItemLabel(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleAddItem()}
-              className="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500"
+              className="flex-1 min-w-0 bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-slate-800 focus:bg-white focus:ring-2 focus:ring-emerald-500 min-h-[42px]"
             />
             <button
+              type="button"
               onClick={handleAddItem}
-              className="bg-slate-900 text-white hover:bg-slate-800 font-bold px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center space-x-1 shadow-xs"
+              className="shrink-0 bg-slate-900 text-white hover:bg-slate-800 font-bold px-3.5 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1 shadow-xs min-h-[42px] whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 shrink-0" />
               <span>Adicionar</span>
             </button>
           </div>
 
           {/* Bottom Room Navigation Toolbar */}
-          <div className="pt-6 mt-4 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="pt-5 mt-4 border-t border-slate-200/80 grid grid-cols-2 sm:flex sm:items-center sm:justify-between gap-2.5">
             <button
-              onClick={handlePrevRoom}
+              type="button"
+              onClick={() => handlePrevRoom(true)}
               disabled={activeRoomIndex === 0}
-              className={`w-full sm:w-auto flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              className={`min-w-0 min-h-[44px] flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 activeRoomIndex === 0
                   ? 'opacity-40 bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
                   : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 active:scale-95'
               }`}
             >
-              <ChevronLeft className="w-4 h-4" />
-              <span>
-                {activeRoomIndex > 0 ? `Voltar: ${rooms[activeRoomIndex - 1].name}` : 'Primeiro Cômodo'}
+              <ChevronLeft className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {activeRoomIndex > 0 ? rooms[activeRoomIndex - 1].name : 'Primeiro'}
               </span>
             </button>
 
             <button
-              onClick={() => handleMarkAllOkInRoom(activeRoomIndex)}
-              className="w-full sm:w-auto flex items-center justify-center space-x-1.5 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-300 font-bold px-4 py-2.5 rounded-xl text-xs shadow-2xs active:scale-95"
-            >
-              <CheckCheck className="w-4 h-4 text-emerald-600" />
-              <span>Marcar Todos em "{activeRoom.name}" como OK</span>
-            </button>
-
-            <button
-              onClick={handleNextRoom}
+              type="button"
+              onClick={() => handleNextRoom(true)}
               disabled={activeRoomIndex === rooms.length - 1}
-              className={`w-full sm:w-auto flex items-center justify-center space-x-2 px-5 py-2.5 rounded-xl text-xs font-extrabold transition-all ${
+              className={`min-w-0 min-h-[44px] flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2.5 rounded-xl text-xs font-extrabold transition-all sm:order-3 ${
                 activeRoomIndex === rooms.length - 1
                   ? 'opacity-40 bg-slate-100 text-slate-400 cursor-not-allowed border border-slate-200'
-                  : 'bg-emerald-500 hover:bg-emerald-600 text-slate-950 shadow-md active:scale-95'
+                  : 'bg-emerald-500 hover:bg-emerald-600 text-slate-950 shadow-sm active:scale-95'
               }`}
             >
-              <span>
-                {activeRoomIndex < rooms.length - 1
-                  ? `Próximo: ${rooms[activeRoomIndex + 1].name}`
-                  : 'Último Cômodo'}
+              <span className="truncate">
+                {activeRoomIndex < rooms.length - 1 ? rooms[activeRoomIndex + 1].name : 'Último'}
               </span>
-              <ChevronRight className="w-4 h-4" />
+              <ChevronRight className="w-4 h-4 shrink-0" />
             </button>
+
+            <button
+              type="button"
+              onClick={() => handleMarkAllOkInRoom(activeRoomIndex)}
+              className="col-span-2 sm:col-span-1 sm:order-2 min-w-0 min-h-[44px] flex items-center justify-center gap-1.5 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-300 font-bold px-4 py-2.5 rounded-xl text-xs shadow-2xs active:scale-95"
+            >
+              <CheckCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="truncate">Marcar Todos OK neste Ambiente</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Room Picker Bottom Sheet (Mobile) / Modal (Desktop) */}
+      {showRoomPicker && (
+        <div
+          className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center sm:p-4 z-50"
+          onClick={() => setShowRoomPicker(false)}
+        >
+          <div
+            className="bg-white rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md max-h-[82vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Mobile Drag Handle */}
+            <div className="sm:hidden pt-3 pb-1 flex justify-center">
+              <div className="w-10 h-1.5 bg-slate-300 rounded-full" />
+            </div>
+
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Selecionar Ambiente</h3>
+                <p className="text-xs text-slate-500 tabular-nums">
+                  {rooms.length} ambientes · {okItemsCount}/{totalItemsCount} itens ok
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowRoomPicker(false)}
+                className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition-colors"
+                aria-label="Fechar seletor de ambientes"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="overflow-y-auto p-3 space-y-2">
+              {rooms.map((room, idx) => {
+                const roomOkCount = room.items.filter(
+                  (i) => i.status === 'ok' || i.status === 'na'
+                ).length;
+                const roomHasDamage = room.items.some((i) => i.status === 'damaged');
+                const roomHasAttention = room.items.some((i) => i.status === 'attention');
+                const isComplete = roomOkCount === room.items.length && room.items.length > 0;
+                const isActive = idx === activeRoomIndex;
+
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    onClick={() => handleSelectRoom(idx)}
+                    className={`w-full min-h-[56px] px-3.5 py-2.5 rounded-2xl border flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99] ${
+                      isActive
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                        : 'bg-slate-50/80 text-slate-800 border-slate-200/80 hover:bg-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                          isActive
+                            ? 'bg-slate-800 text-emerald-400'
+                            : 'bg-white text-slate-600 border border-slate-200'
+                        }`}
+                      >
+                        {getRoomIcon(room.iconName)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold truncate">{room.name}</p>
+                        <p
+                          className={`text-xs tabular-nums ${
+                            isActive ? 'text-slate-300' : 'text-slate-500'
+                          }`}
+                        >
+                          {roomOkCount}/{room.items.length} ok · {room.photos.length}{' '}
+                          {room.photos.length === 1 ? 'foto' : 'fotos'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="shrink-0 flex items-center gap-1.5">
+                      {roomHasDamage ? (
+                        <span className="text-xs font-semibold text-rose-500 flex items-center gap-1">
+                          <XCircle className="w-4 h-4" />
+                          <span>Avaria</span>
+                        </span>
+                      ) : roomHasAttention ? (
+                        <span className="text-xs font-semibold text-amber-500 flex items-center gap-1">
+                          <AlertTriangle className="w-4 h-4" />
+                          <span>Atenção</span>
+                        </span>
+                      ) : isComplete ? (
+                        <CheckCircle2
+                          className={`w-5 h-5 ${isActive ? 'text-emerald-400' : 'text-emerald-600'}`}
+                        />
+                      ) : (
+                        <ChevronRight
+                          className={`w-4 h-4 ${isActive ? 'text-slate-400' : 'text-slate-400'}`}
+                        />
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="p-3 border-t border-slate-100 bg-slate-50/70">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowRoomPicker(false);
+                  setShowAddRoomModal(true);
+                }}
+                className="w-full min-h-[44px] flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs active:scale-[0.98] transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Adicionar Novo Cômodo</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -568,19 +752,22 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
               placeholder="Ex: Suíte Master, Churrasqueira, Garagem..."
               value={newRoomName}
               onChange={(e) => setNewRoomName(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2 text-sm text-slate-800 focus:ring-2 focus:ring-emerald-500 mb-5"
+              onKeyDown={(e) => e.key === 'Enter' && handleAddRoom()}
+              className="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:ring-2 focus:ring-emerald-500 mb-5 min-h-[44px]"
             />
 
             <div className="flex justify-end space-x-2">
               <button
+                type="button"
                 onClick={() => setShowAddRoomModal(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200"
+                className="px-4 py-2.5 rounded-xl text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 min-h-[40px]"
               >
                 Cancelar
               </button>
               <button
+                type="button"
                 onClick={handleAddRoom}
-                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm"
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm min-h-[40px]"
               >
                 Criar Cômodo
               </button>

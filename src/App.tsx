@@ -274,7 +274,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100/70 text-slate-900 font-sans antialiased selection:bg-emerald-500 selection:text-white">
+    <div className="min-h-screen overflow-x-clip bg-slate-100/70 text-slate-900 font-sans antialiased selection:bg-emerald-500 selection:text-white">
       {/* Top Navbar */}
       <HeaderNavbar
         activeTab={activeTab}
@@ -400,17 +400,22 @@ export default function App() {
 
       {/* Mobile Sticky Bottom Action Bar for Cell Phone Users */}
       {activeTab === 'active_checklist' && (
-        <div className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 p-3 sm:hidden z-40 flex items-center justify-between shadow-2xl">
-          <div className="flex flex-col">
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider font-bold">Progresso Limpeza</span>
-            <span className="text-sm font-extrabold text-emerald-400">{completionPercentage}% Concluído</span>
+        <div className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-4 py-3 sm:hidden z-40 flex items-center justify-between gap-3 shadow-2xl">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] text-slate-400 uppercase tracking-wider font-bold truncate">
+              Progresso Limpeza
+            </span>
+            <span className="text-sm font-extrabold text-emerald-400 tabular-nums">
+              {completionPercentage}% Concluído
+            </span>
           </div>
 
           <button
+            type="button"
             onClick={() => setShowSummaryModal(true)}
-            className="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold px-4 py-2.5 rounded-xl shadow-md text-xs flex items-center space-x-1.5 active:scale-95 transition-all min-h-[44px]"
+            className="shrink-0 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold px-4 py-2.5 rounded-xl shadow-md text-xs flex items-center space-x-1.5 active:scale-95 transition-all min-h-[44px] whitespace-nowrap"
           >
-            <FileCheck className="w-4 h-4" />
+            <FileCheck className="w-4 h-4 shrink-0" />
             <span>Finalizar Checklist</span>
           </button>
         </div>
