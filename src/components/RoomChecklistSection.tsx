@@ -29,6 +29,8 @@ interface RoomChecklistSectionProps {
   setRooms: React.Dispatch<React.SetStateAction<RoomChecklist[]>>;
   onAddDamageQuick: (roomName: string, itemDescription: string) => void;
   onOpenPhotoModal: (roomIndex: number) => void;
+  activeRoomIndex?: number;
+  onChangeRoomIndex?: (index: number) => void;
 }
 
 export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
@@ -36,8 +38,19 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
   setRooms,
   onAddDamageQuick,
   onOpenPhotoModal,
+  activeRoomIndex: controlledRoomIndex,
+  onChangeRoomIndex,
 }) => {
-  const [activeRoomIndex, setActiveRoomIndex] = useState(0);
+  const [internalRoomIndex, setInternalRoomIndex] = useState(0);
+  const activeRoomIndex = controlledRoomIndex !== undefined ? controlledRoomIndex : internalRoomIndex;
+  const setActiveRoomIndex = (val: number | ((prev: number) => number)) => {
+    const nextIdx = typeof val === 'function' ? val(activeRoomIndex) : val;
+    if (onChangeRoomIndex) {
+      onChangeRoomIndex(nextIdx);
+    } else {
+      setInternalRoomIndex(nextIdx);
+    }
+  };
   const [newItemLabel, setNewItemLabel] = useState('');
   const [newRoomName, setNewRoomName] = useState('');
   const [showAddRoomModal, setShowAddRoomModal] = useState(false);
@@ -225,6 +238,9 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
       {/* Title & Overall Progress Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-4 border-b border-slate-100">
         <div className="min-w-0">
+          <p className="text-xs font-semibold text-emerald-700 mb-0.5">
+            Etapas 2, 3 e 4 · Ordem Recomendada de Limpeza
+          </p>
           <div className="flex flex-wrap items-baseline justify-between sm:justify-start gap-x-2.5 gap-y-1">
             <h2 className="text-base sm:text-lg font-bold text-slate-800 leading-snug">
               Verificação de Ambientes
@@ -234,7 +250,7 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Inspecione item por item, registre observações e anexe fotos do ambiente.
+            Ordem: Áreas Molhadas (Cozinha e Banheiros) · Áreas Secas (Quartos e Sala) · Externa e Lavanderia.
           </p>
         </div>
 
@@ -382,42 +398,55 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
       {/* Active Room Content */}
       {activeRoom && (
         <div className="pt-3 border-t border-slate-100 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200/70">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="p-2.5 bg-slate-900 text-emerald-400 rounded-xl shrink-0">
-                {getRoomIcon(activeRoom.iconName)}
+          <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200/70 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="p-2.5 bg-slate-900 text-emerald-400 rounded-xl shrink-0">
+                  {getRoomIcon(activeRoom.iconName)}
+                </div>
+                <div className="min-w-0">
+                  {activeRoom.stageLabel && (
+                    <p className="text-[11px] font-semibold text-emerald-700 truncate">
+                      {activeRoom.stageLabel}
+                    </p>
+                  )}
+                  <h3 className="font-bold text-slate-800 text-sm sm:text-base leading-snug truncate">
+                    {activeRoom.name}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+                    {activeRoomOkCount} de {activeRoom.items.length} itens ok · {activeRoom.photos.length}{' '}
+                    {activeRoom.photos.length === 1 ? 'foto' : 'fotos'}
+                  </p>
+                </div>
               </div>
-              <div className="min-w-0">
-                <h3 className="font-bold text-slate-800 text-sm sm:text-base leading-snug truncate">
-                  {activeRoom.name}
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                  {activeRoomOkCount} de {activeRoom.items.length} itens ok · {activeRoom.photos.length}{' '}
-                  {activeRoom.photos.length === 1 ? 'foto' : 'fotos'}
-                </p>
+
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => handleMarkAllOkInRoom(activeRoomIndex)}
+                  className="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs shadow-2xs transition-all active:scale-95 min-h-[40px] whitespace-nowrap"
+                  title="Marcar todos os itens deste cômodo como OK"
+                >
+                  <CheckCheck className="w-4 h-4 shrink-0" />
+                  <span>Marcar Todos OK</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenPhotoModal(activeRoomIndex)}
+                  className="flex items-center justify-center gap-1.5 bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 font-semibold px-3 py-2 rounded-xl text-xs shadow-2xs transition-all active:scale-95 min-h-[40px] whitespace-nowrap tabular-nums"
+                >
+                  <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Fotos ({activeRoom.photos.length})</span>
+                </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => handleMarkAllOkInRoom(activeRoomIndex)}
-                className="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-2 rounded-xl text-xs shadow-2xs transition-all active:scale-95 min-h-[40px] whitespace-nowrap"
-                title="Marcar todos os itens deste cômodo como OK"
-              >
-                <CheckCheck className="w-4 h-4 shrink-0" />
-                <span>Marcar Todos OK</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onOpenPhotoModal(activeRoomIndex)}
-                className="flex items-center justify-center gap-1.5 bg-white text-slate-700 hover:bg-slate-100 border border-slate-300 font-semibold px-3 py-2 rounded-xl text-xs shadow-2xs transition-all active:scale-95 min-h-[40px] whitespace-nowrap tabular-nums"
-              >
-                <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span>Fotos ({activeRoom.photos.length})</span>
-              </button>
-            </div>
+            {activeRoom.stageTip && (
+              <p className="text-xs text-slate-600 leading-relaxed pt-2.5 border-t border-slate-200/70">
+                <strong className="text-slate-700">Orientação:</strong> {activeRoom.stageTip}
+              </p>
+            )}
           </div>
 
           {/* Photos Thumbnails preview if any */}

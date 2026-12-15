@@ -14,6 +14,8 @@ export interface RoomChecklist {
   id: string;
   name: string;
   iconName: string;
+  stageLabel?: string;
+  stageTip?: string;
   items: ChecklistItem[];
   photos: string[]; // Base64 or image URLs
   completed: boolean;

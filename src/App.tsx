@@ -20,7 +20,7 @@ import {
   LOCAL_STORAGE_KEY_PROPERTIES,
 } from './utils/helpers';
 
-import { HeaderNavbar } from './components/HeaderNavbar';
+import { HeaderNavbar, AppTab } from './components/HeaderNavbar';
 import { IdentificationHeader } from './components/IdentificationHeader';
 import { RoomChecklistSection } from './components/RoomChecklistSection';
 import { InventorySection } from './components/InventorySection';
@@ -31,6 +31,7 @@ import { PhotoGalleryModal } from './components/PhotoGalleryModal';
 import { SummaryAndExportModal } from './components/SummaryAndExportModal';
 import { HistorySection } from './components/HistorySection';
 import { PropertyManagerModal } from './components/PropertyManagerModal';
+import { InstructionsSection, JumpTarget } from './components/InstructionsSection';
 
 import {
   subscribeToProperties,
@@ -39,11 +40,27 @@ import {
   deleteReportCloud,
 } from './lib/firebase';
 
-import { CheckCircle2, Send, Sparkles, AlertTriangle, ShieldCheck, FileCheck } from 'lucide-react';
+import {
+  CheckCircle2,
+  Circle,
+  BookOpen,
+  ShieldCheck,
+  FileCheck,
+  Wind,
+  Sparkles,
+} from 'lucide-react';
 
 export default function App() {
   // Navigation & Tabs
-  const [activeTab, setActiveTab] = useState<'active_checklist' | 'history' | 'properties'>('active_checklist');
+  const [activeTab, setActiveTab] = useState<AppTab>('active_checklist');
+  const [activeRoomIndex, setActiveRoomIndex] = useState<number>(0);
+
+  // Stage 1 Pre-cleaning quick checks
+  const [preCleanChecks, setPreCleanChecks] = useState({
+    ventilation: false,
+    quickInspection: false,
+    generalCollection: false,
+  });
 
   // Properties State
   const [properties, setProperties] = useState<Property[]>(() => {
@@ -173,9 +190,40 @@ export default function App() {
       setLinen(DEFAULT_LINEN_ITEMS.map((item) => ({ ...item })));
       setDamageReports([]);
       setSignatureDataUrl(undefined);
+      setPreCleanChecks({
+        ventilation: false,
+        quickInspection: false,
+        generalCollection: false,
+      });
+      setActiveRoomIndex(0);
       setStartTime(new Date().toTimeString().slice(0, 5));
       setActiveTab('active_checklist');
     }
+  };
+
+  const scrollToSectionId = (elementId: string) => {
+    window.setTimeout(() => {
+      document.getElementById(elementId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  };
+
+  const handleJumpToChecklist = (target?: JumpTarget) => {
+    setActiveTab('active_checklist');
+    if (!target) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    if (target.type === 'room') {
+      const idx = rooms.findIndex((r) => r.id === target.roomId);
+      if (idx >= 0) {
+        setActiveRoomIndex(idx);
+      }
+      scrollToSectionId('section-rooms');
+      return;
+    }
+
+    scrollToSectionId(`section-${target.sectionId}`);
   };
 
   // Quick add damage from room item click
@@ -311,59 +359,267 @@ export default function App() {
               onOpenPropertyManager={() => setShowPropertyManagerModal(true)}
             />
 
-            {/* Room by Room Inspection */}
-            <RoomChecklistSection
-              rooms={rooms}
-              setRooms={setRooms}
-              onAddDamageQuick={handleAddDamageQuick}
-              onOpenPhotoModal={(roomIdx) => setPhotoModalRoomIndex(roomIdx)}
-            />
-
-            {/* Inventory & Amenities Tracker */}
-            <InventorySection inventory={inventory} setInventory={setInventory} />
-
-            {/* Linen & Towels Management */}
-            <LinenSection linen={linen} setLinen={setLinen} />
-
-            {/* Damage & Incident Reports */}
-            <DamageSection
-              damageReports={damageReports}
-              setDamageReports={setDamageReports}
-              roomNames={rooms.map((r) => r.name)}
-              reportContext={currentReport}
-            />
-
-            {/* Digital Signature Pad */}
-            <DigitalSignaturePad
-              signerName={cleanerInfo.name}
-              signatureDataUrl={signatureDataUrl}
-              onSaveSignature={(dataUrl) => setSignatureDataUrl(dataUrl)}
-              onClearSignature={() => setSignatureDataUrl(undefined)}
-            />
-
-            {/* Bottom Finalize Floating Card */}
-            <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center space-x-2">
-                  <ShieldCheck className="w-6 h-6 text-emerald-400 shrink-0" />
-                  <h3 className="font-extrabold text-base sm:text-lg">Finalizar e Emitir Relatório</h3>
+            {/* 5-Step Operational Order Quick Bar */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 space-y-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Ordem de Execução HostClean (5 Etapas)
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Toque em uma etapa para ir direto à seção ou abra o guia completo de instruções.
+                  </p>
                 </div>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Gera o relatório com fotos, horários (início e fim) e assinatura digital do colaborador.
-                </p>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('instructions')}
+                  className="shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  <span>Ver Instruções</span>
+                </button>
               </div>
 
-              <div className="flex items-center space-x-3 w-full sm:w-auto">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 <button
-                  onClick={() => setShowSummaryModal(true)}
-                  className="w-full sm:w-auto bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-600 hover:to-teal-500 text-slate-950 font-extrabold px-6 py-3.5 rounded-2xl shadow-lg flex items-center justify-center space-x-2 transition-all transform active:scale-95 text-sm min-h-[48px]"
+                  type="button"
+                  onClick={() => handleJumpToChecklist({ type: 'section', sectionId: 'pre-cleaning' })}
+                  className="min-h-[44px] px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-left transition-colors min-w-0"
                 >
-                  <FileCheck className="w-5 h-5" />
-                  <span>Concluir e Ver Relatório</span>
+                  <span className="text-[10px] font-bold text-emerald-700 block tabular-nums">Etapa 1</span>
+                  <span className="text-xs font-semibold text-slate-800 block truncate">Pré-limpeza</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleJumpToChecklist({ type: 'room', roomId: 'room-cozinha' })}
+                  className="min-h-[44px] px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-left transition-colors min-w-0"
+                >
+                  <span className="text-[10px] font-bold text-emerald-700 block tabular-nums">Etapa 2</span>
+                  <span className="text-xs font-semibold text-slate-800 block truncate">Áreas Molhadas</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleJumpToChecklist({ type: 'room', roomId: 'room-quartos' })}
+                  className="min-h-[44px] px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-left transition-colors min-w-0"
+                >
+                  <span className="text-[10px] font-bold text-emerald-700 block tabular-nums">Etapa 3</span>
+                  <span className="text-xs font-semibold text-slate-800 block truncate">Áreas Secas</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleJumpToChecklist({ type: 'room', roomId: 'room-varanda' })}
+                  className="min-h-[44px] px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/90 text-left transition-colors min-w-0"
+                >
+                  <span className="text-[10px] font-bold text-emerald-700 block tabular-nums">Etapa 4</span>
+                  <span className="text-xs font-semibold text-slate-800 block truncate">Externa e Lav.</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleJumpToChecklist({ type: 'section', sectionId: 'finalize' })}
+                  className="col-span-2 sm:col-span-1 min-h-[44px] px-2.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-left transition-colors min-w-0"
+                >
+                  <span className="text-[10px] font-bold text-emerald-700 block tabular-nums">Etapa 5</span>
+                  <span className="text-xs font-semibold text-emerald-950 block truncate">Finalização</span>
                 </button>
               </div>
             </div>
+
+            {/* Stage 1: Opening, Quick Inspection & Collection (Pre-cleaning) */}
+            <div
+              id="section-pre-cleaning"
+              className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 scroll-mt-16"
+            >
+              <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+                <div className="flex items-start gap-3 min-w-0">
+                  <div className="p-2.5 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-100 shrink-0">
+                    <Wind className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-emerald-700">Etapa 1 · Pré-limpeza</p>
+                    <h2 className="text-base sm:text-lg font-bold text-slate-800 leading-snug">
+                      Abertura, Inspeção e Retirada
+                    </h2>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Antes de aplicar qualquer produto, prepare o imóvel e registre avarias, estoque e enxoval recolhido abaixo.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-4">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreCleanChecks((prev) => ({ ...prev, ventilation: !prev.ventilation }))
+                  }
+                  className={`min-h-[56px] p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
+                    preCleanChecks.ventilation
+                      ? 'bg-emerald-50/70 border-emerald-300'
+                      : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {preCleanChecks.ventilation ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-300 shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">1. Ventilação</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                      Abrir todas as janelas e portas de varanda para arejar o imóvel.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreCleanChecks((prev) => ({ ...prev, quickInspection: !prev.quickInspection }))
+                  }
+                  className={`min-h-[56px] p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
+                    preCleanChecks.quickInspection
+                      ? 'bg-emerald-50/70 border-emerald-300'
+                      : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {preCleanChecks.quickInspection ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-300 shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">2. Inspeção Rápida</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                      Conferir avarias deixadas pelo hóspede anterior e suprimentos faltantes.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPreCleanChecks((prev) => ({
+                      ...prev,
+                      generalCollection: !prev.generalCollection,
+                    }))
+                  }
+                  className={`min-h-[56px] p-3 rounded-xl border text-left flex items-start gap-2.5 transition-all ${
+                    preCleanChecks.generalCollection
+                      ? 'bg-emerald-50/70 border-emerald-300'
+                      : 'bg-slate-50/70 border-slate-200 hover:border-slate-300'
+                  }`}
+                >
+                  {preCleanChecks.generalCollection ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  ) : (
+                    <Circle className="w-5 h-5 text-slate-300 shrink-0 mt-0.5" />
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900">3. Recolha Geral</p>
+                    <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                      Retirar todos os lixos e recolher roupas de cama, toalhas e panos usados.
+                    </p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            {/* Stage 1A: Damage & Incident Reports */}
+            <div id="section-damage" className="scroll-mt-16">
+              <DamageSection
+                damageReports={damageReports}
+                setDamageReports={setDamageReports}
+                roomNames={rooms.map((r) => r.name)}
+                reportContext={currentReport}
+              />
+            </div>
+
+            {/* Stage 1B: Inventory & Amenities Tracker */}
+            <div id="section-inventory" className="scroll-mt-16">
+              <InventorySection inventory={inventory} setInventory={setInventory} />
+            </div>
+
+            {/* Stage 1C: Linen & Towels Management */}
+            <div id="section-linen" className="scroll-mt-16">
+              <LinenSection linen={linen} setLinen={setLinen} />
+            </div>
+
+            {/* Stages 2, 3 & 4: Room by Room Inspection in Protocol Order */}
+            <div id="section-rooms" className="scroll-mt-16">
+              <RoomChecklistSection
+                rooms={rooms}
+                setRooms={setRooms}
+                onAddDamageQuick={handleAddDamageQuick}
+                onOpenPhotoModal={(roomIdx) => setPhotoModalRoomIndex(roomIdx)}
+                activeRoomIndex={activeRoomIndex}
+                onChangeRoomIndex={setActiveRoomIndex}
+              />
+            </div>
+
+            {/* Stage 5: Floor Finalization, Final Review & Signature */}
+            <div id="section-finalize" className="space-y-5 scroll-mt-16">
+              <div className="bg-emerald-50/80 border border-emerald-200/80 rounded-2xl p-4 sm:p-5 flex items-start gap-3">
+                <Sparkles className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs sm:text-sm text-emerald-950">
+                  <p className="font-bold">Etapa 5 · Finalização de Pisos e Conferência Final</p>
+                  <p className="text-xs text-emerald-900/90 leading-relaxed">
+                    Passe pano nos pisos de dentro para fora (dos quartos/sala até a porta de entrada), posicione os itens de boas-vindas (águas, café/chá), confira os{' '}
+                    <strong className="tabular-nums">
+                      {okChecklistItems}/{totalChecklistItems} itens
+                    </strong>{' '}
+                    e anexe as fotos antes de assinar e emitir o relatório.
+                  </p>
+                </div>
+              </div>
+
+              {/* Digital Signature Pad */}
+              <DigitalSignaturePad
+                signerName={cleanerInfo.name}
+                signatureDataUrl={signatureDataUrl}
+                onSaveSignature={(dataUrl) => setSignatureDataUrl(dataUrl)}
+                onClearSignature={() => setSignatureDataUrl(undefined)}
+              />
+
+              {/* Bottom Finalize Floating Card */}
+              <div className="bg-slate-900 text-white rounded-3xl p-5 sm:p-6 shadow-xl border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center space-x-2">
+                    <ShieldCheck className="w-6 h-6 text-emerald-400 shrink-0" />
+                    <h3 className="font-extrabold text-base sm:text-lg">Finalizar e Emitir Relatório</h3>
+                  </div>
+                  <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
+                    Progresso atual: {completionPercentage}% ({okChecklistItems} de {totalChecklistItems} itens). Gera o relatório com fotos, horários e assinatura digital.
+                  </p>
+                </div>
+
+                <div className="flex items-center space-x-3 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowSummaryModal(true)}
+                    className="w-full sm:w-auto bg-gradient-to-r from-emerald-500 to-teal-400 hover:from-emerald-600 hover:to-teal-500 text-slate-950 font-extrabold px-6 py-3.5 rounded-2xl shadow-lg flex items-center justify-center space-x-2 transition-all transform active:scale-95 text-sm min-h-[48px] whitespace-nowrap"
+                  >
+                    <FileCheck className="w-5 h-5 shrink-0" />
+                    <span>Concluir e Ver Relatório</span>
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
+        )}
+
+        {/* Instructions Tab */}
+        {activeTab === 'instructions' && (
+          <InstructionsSection
+            totalChecklistItems={totalChecklistItems}
+            okChecklistItems={okChecklistItems}
+            completionPercentage={completionPercentage}
+            onJumpToChecklist={handleJumpToChecklist}
+          />
         )}
 
         {/* History Tab */}
@@ -387,6 +643,7 @@ export default function App() {
               setLinen(rep.linen);
               setDamageReports(rep.damageReports);
               setSignatureDataUrl(rep.signatureDataUrl);
+              setActiveRoomIndex(0);
               setActiveTab('active_checklist');
             }}
           />
@@ -405,29 +662,6 @@ export default function App() {
           </div>
         )}
       </main>
-
-      {/* Mobile Sticky Bottom Action Bar for Cell Phone Users */}
-      {activeTab === 'active_checklist' && (
-        <div className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 px-4 py-3 sm:hidden z-40 flex items-center justify-between gap-3 shadow-2xl">
-          <div className="flex flex-col min-w-0">
-            <span className="text-[10px] text-slate-400 uppercase tracking-wider font-bold truncate">
-              Progresso Limpeza
-            </span>
-            <span className="text-sm font-extrabold text-emerald-400 tabular-nums">
-              {completionPercentage}% Concluído
-            </span>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setShowSummaryModal(true)}
-            className="shrink-0 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold px-4 py-2.5 rounded-xl shadow-md text-xs flex items-center space-x-1.5 active:scale-95 transition-all min-h-[44px] whitespace-nowrap"
-          >
-            <FileCheck className="w-4 h-4 shrink-0" />
-            <span>Finalizar Checklist</span>
-          </button>
-        </div>
-      )}
 
       {/* Photo Gallery Modal */}
       {photoModalRoomIndex !== null && rooms[photoModalRoomIndex] && (
