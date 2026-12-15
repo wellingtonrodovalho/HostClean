@@ -443,6 +443,14 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
             </div>
           )}
 
+          {/* N/A Explanation Note */}
+          <div className="flex items-start gap-2 px-3 py-2 rounded-xl bg-slate-50/90 border border-slate-200/70 text-[11px] sm:text-xs text-slate-600 leading-relaxed">
+            <HelpCircle className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+            <p>
+              <strong className="text-slate-700">N/A (Não se aplica):</strong> utilize quando o item não existir ou não fizer parte deste imóvel (ex.: churrasqueira, cafeteira ou rede ausentes).
+            </p>
+          </div>
+
           {/* Checklist Items List */}
           <div className="space-y-2.5 mt-2">
             {activeRoom.items.map((item) => {
@@ -536,7 +544,8 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
                               ? 'bg-slate-700 text-white border-slate-700'
                               : 'bg-slate-100 text-slate-500 border-slate-200 active:bg-slate-200'
                           }`}
-                          title="Não se aplica"
+                          title="N/A — Não se aplica (item não existente neste imóvel)"
+                          aria-label="N/A - Não se aplica"
                         >
                           N/A
                         </button>
