@@ -8,6 +8,7 @@ import {
   Sun,
   Shirt,
   Plus,
+  Circle,
   CheckCircle2,
   AlertTriangle,
   XCircle,
@@ -66,26 +67,28 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
   };
 
   const handleStatusChange = (roomIdx: number, itemId: string, status: ItemStatus) => {
+    let nextStatus: ItemStatus = status;
+
     setRooms((prev) => {
       const next = [...prev];
       const room = { ...next[roomIdx] };
       const items = room.items.map((item) => {
         if (item.id === itemId) {
-          return { ...item, status };
+          nextStatus = item.status === status ? 'pending' : status;
+          return { ...item, status: nextStatus };
         }
         return item;
       });
       room.items = items;
 
-      // Auto check if all items are addressed (ok, attention, na)
-      const allDone = items.every((i) => i.status !== 'attention' || i.notes !== undefined);
+      const allDone = items.length > 0 && items.every((i) => i.status !== 'pending');
       room.completed = allDone;
 
       next[roomIdx] = room;
       return next;
     });
 
-    if (status === 'damaged') {
+    if (nextStatus === 'damaged') {
       const item = activeRoom.items.find((i) => i.id === itemId);
       if (item) {
         onAddDamageQuick(activeRoom.name, item.label);
@@ -108,13 +111,14 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
     const newItem: ChecklistItem = {
       id: `custom-item-${Date.now()}`,
       label: newItemLabel.trim(),
-      status: 'ok',
+      status: 'pending',
     };
 
     setRooms((prev) => {
       const next = [...prev];
       const room = { ...next[activeRoomIndex] };
       room.items = [...room.items, newItem];
+      room.completed = false;
       next[activeRoomIndex] = room;
       return next;
     });
@@ -131,8 +135,8 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
       completed: false,
       photos: [],
       items: [
-        { id: `item-c1-${Date.now()}`, label: 'Limpeza geral das superfícies e móveis', status: 'ok' },
-        { id: `item-c2-${Date.now()}`, label: 'Verificação de lixeiras e organização', status: 'ok' },
+        { id: `item-c1-${Date.now()}`, label: 'Limpeza geral das superfícies e móveis', status: 'pending' },
+        { id: `item-c2-${Date.now()}`, label: 'Verificação de lixeiras e organização', status: 'pending' },
       ],
     };
 
@@ -456,6 +460,7 @@ export const RoomChecklistSection: React.FC<RoomChecklistSectionProps> = ({
                   <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                     <div className="flex items-start space-x-3 flex-1">
                       <div className="mt-0.5 shrink-0">
+                        {item.status === 'pending' && <Circle className="w-5 h-5 text-slate-300" />}
                         {item.status === 'ok' && <CheckCircle2 className="w-5 h-5 text-emerald-600" />}
                         {item.status === 'attention' && <AlertTriangle className="w-5 h-5 text-amber-500" />}
                         {item.status === 'damaged' && <XCircle className="w-5 h-5 text-rose-600" />}

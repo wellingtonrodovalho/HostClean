@@ -76,15 +76,21 @@ export default function App() {
   const [rooms, setRooms] = useState<RoomChecklist[]>(() => {
     return DEFAULT_ROOM_TEMPLATES.map((tmpl) => ({
       ...tmpl,
+      photos: [],
+      items: tmpl.items.map((item) => ({ ...item })),
       completed: false,
     }));
   });
 
   // Inventory State
-  const [inventory, setInventory] = useState<InventoryItem[]>(DEFAULT_INVENTORY_ITEMS);
+  const [inventory, setInventory] = useState<InventoryItem[]>(() =>
+    DEFAULT_INVENTORY_ITEMS.map((item) => ({ ...item }))
+  );
 
   // Linen State
-  const [linen, setLinen] = useState<LinenItem[]>(DEFAULT_LINEN_ITEMS);
+  const [linen, setLinen] = useState<LinenItem[]>(() =>
+    DEFAULT_LINEN_ITEMS.map((item) => ({ ...item }))
+  );
 
   // Damage Reports State
   const [damageReports, setDamageReports] = useState<DamageReport[]>([]);
@@ -158,11 +164,13 @@ export default function App() {
       setRooms(
         DEFAULT_ROOM_TEMPLATES.map((tmpl) => ({
           ...tmpl,
+          photos: [],
+          items: tmpl.items.map((item) => ({ ...item })),
           completed: false,
         }))
       );
-      setInventory(DEFAULT_INVENTORY_ITEMS);
-      setLinen(DEFAULT_LINEN_ITEMS);
+      setInventory(DEFAULT_INVENTORY_ITEMS.map((item) => ({ ...item })));
+      setLinen(DEFAULT_LINEN_ITEMS.map((item) => ({ ...item })));
       setDamageReports([]);
       setSignatureDataUrl(undefined);
       setStartTime(new Date().toTimeString().slice(0, 5));

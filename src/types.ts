@@ -1,4 +1,4 @@
-export type ItemStatus = 'ok' | 'attention' | 'damaged' | 'na';
+export type ItemStatus = 'pending' | 'ok' | 'attention' | 'damaged' | 'na';
 
 export type DamageSeverity = 'leve' | 'media' | 'grave';
 
@@ -26,7 +26,7 @@ export interface InventoryItem {
   currentQty: number;
   minimumQty: number;
   unit: string;
-  status: 'suficiente' | 'repor' | 'urgente';
+  status: 'pendente' | 'suficiente' | 'repor' | 'urgente';
   notes?: string;
 }
 

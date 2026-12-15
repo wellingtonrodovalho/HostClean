@@ -36,10 +36,10 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ inventory, s
       id: `inv-custom-${Date.now()}`,
       name: newItemName.trim(),
       category: newItemCategory,
-      currentQty: newItemMin,
+      currentQty: 0,
       minimumQty: newItemMin,
       unit: newItemUnit.trim() || 'unidades',
-      status: 'suficiente',
+      status: 'pendente',
     };
 
     setInventory((prev) => [...prev, newItem]);
@@ -154,6 +154,11 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ inventory, s
 
                   {/* Status Badge */}
                   <div className="mt-1.5">
+                    {item.status === 'pendente' && (
+                      <span className="inline-flex items-center space-x-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200/80 text-slate-600">
+                        <span>Não verificado</span>
+                      </span>
+                    )}
                     {isUrgent && (
                       <span className="inline-flex items-center space-x-1 text-[10px] font-bold px-2 py-0.5 rounded bg-rose-600 text-white">
                         <ShieldAlert className="w-3 h-3" />
@@ -166,7 +171,7 @@ export const InventorySection: React.FC<InventorySectionProps> = ({ inventory, s
                         <span>NECESSITA REPOSIÇÃO</span>
                       </span>
                     )}
-                    {!isUrgent && !isLow && (
+                    {item.status === 'suficiente' && (
                       <span className="inline-flex items-center space-x-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
                         <CheckCircle2 className="w-3 h-3 text-emerald-600" />
                         <span>Suficiente</span>
