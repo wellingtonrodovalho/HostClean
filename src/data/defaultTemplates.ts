@@ -250,6 +250,15 @@ export const DEFAULT_LINEN_ITEMS: LinenItem[] = [
     condition: 'excelente',
   },
   {
+    id: 'lin-solteiro',
+    name: 'Jogo Cama Solteiro (Lençol c/ Elástico + Lençol s/ Elástico + Fronha)',
+    category: 'cama',
+    quantityInstalled: 0,
+    quantityLaundry: 0,
+    stainedOrDamagedQty: 0,
+    condition: 'excelente',
+  },
+  {
     id: 'lin-2',
     name: 'Manta / Edredom de Casal',
     category: 'cama',
